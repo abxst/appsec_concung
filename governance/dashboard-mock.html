@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Security Governance Dashboard (Mock)</title>
+<style>
+  :root { --navy:#0b2a4a; --blue:#1f6fb2; --bg:#f2f5f8; --card:#fff; --grey:#556;
+          --crit:#c0392b; --high:#e67e22; --med:#f1c40f; --low:#7f8c8d; --ok:#27ae60; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,Segoe UI,Arial,sans-serif; background:var(--bg); color:var(--navy); }
+  header { background:var(--navy); color:#fff; padding:18px 28px; }
+  header h1 { margin:0; font-size:20px; }
+  header p { margin:4px 0 0; color:#cfe0f0; font-size:13px; }
+  .wrap { max-width:1100px; margin:0 auto; padding:22px; }
+  h2 { font-size:16px; border-left:4px solid var(--blue); padding-left:10px; margin:26px 0 12px; }
+  .tag { display:inline-block; font-size:11px; padding:2px 8px; border-radius:10px; color:#fff; background:var(--blue); }
+  .grid { display:grid; gap:14px; }
+  .kpis { grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); }
+  .card { background:var(--card); border-radius:10px; padding:16px; box-shadow:0 1px 4px rgba(0,0,0,.08); }
+  .kpi .n { font-size:30px; font-weight:700; }
+  .kpi .l { font-size:12px; color:var(--grey); margin-top:4px; }
+  .sev { display:flex; gap:8px; flex-wrap:wrap; }
+  .pill { color:#fff; border-radius:8px; padding:8px 12px; font-weight:600; font-size:14px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th,td { text-align:left; padding:8px 10px; border-bottom:1px solid #e4e9ef; }
+  th { color:var(--grey); font-weight:600; }
+  .b-crit{background:var(--crit)} .b-high{background:var(--high)} .b-med{background:var(--med);color:#333}
+  .b-low{background:var(--low)} .b-ok{background:var(--ok)}
+  .muted{color:var(--grey);font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Security Governance Dashboard <span class="tag">MOCK</span></h1>
+  <p>Scenario: build hiện tại phát hiện 1 Critical · 2 High · 2 Medium</p>
+</header>
+<div class="wrap">
+
+  <h2>👔 CISO / BOD view — mức độ trưởng thành & rủi ro</h2>
+  <div class="grid kpis">
+    <div class="card kpi"><div class="n">86%</div><div class="l">① Namespace có NetworkPolicy default-deny</div></div>
+    <div class="card kpi"><div class="n">41h</div><div class="l">② MTTR Critical/High (SLA ≤ 48h) ✓</div></div>
+    <div class="card kpi"><div class="n">73%</div><div class="l">③ Truy cập đặc quyền qua ZTNA + MFA</div></div>
+    <div class="card kpi"><div class="n">1</div><div class="l">Critical đang mở (blocking release)</div></div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <b>Thông điệp cho BOD:</b> 2/3 KPI đạt mục tiêu quý. Còn <b>1 Critical</b> (phụ thuộc bên thứ ba —
+    phpmailer RCE) đang chặn release, dự kiến đóng trong SLA. Xu hướng segmentation & Zero-Trust access đi lên.
+    <div class="muted" style="margin-top:6px">Trend theo quý + 1 rủi ro tồn đọng lớn nhất & kế hoạch đóng.</div>
+  </div>
+
+  <h2>🛠️ Dev team view — findings cần xử lý</h2>
+  <div class="sev" style="margin-bottom:12px">
+    <span class="pill b-crit">Critical 1</span>
+    <span class="pill b-high">High 2</span>
+    <span class="pill b-med">Medium 2</span>
+    <span class="pill b-ok">Fixed this week 5</span>
+  </div>
+  <div class="card">
+    <table>
+      <tr><th>Finding</th><th>Loại</th><th>Severity</th><th>Owner</th><th>SLA</th><th>Trạng thái</th></tr>
+      <tr><td>phpmailer 5.2.16 RCE (CVE-2016-10033)</td><td>Dependency</td><td><span class="pill b-crit">Critical</span></td><td>shop-team</td><td>48h</td><td>In progress — bump ^6.9</td></tr>
+      <tr><td>SQL injection — login.php</td><td>Code</td><td><span class="pill b-high">High</span></td><td>shop-team</td><td>7d</td><td>Assigned</td></tr>
+      <tr><td>Command injection — ping.php</td><td>Code</td><td><span class="pill b-high">High</span></td><td>shop-team</td><td>7d</td><td>Assigned</td></tr>
+      <tr><td>Dockerfile runs as root (DS-0002)</td><td>Misconfig</td><td><span class="pill b-med">Medium</span></td><td>platform</td><td>30d</td><td>Backlog</td></tr>
+      <tr><td>Image :latest tag (no digest pin)</td><td>Misconfig</td><td><span class="pill b-med">Medium</span></td><td>platform</td><td>30d</td><td>Backlog</td></tr>
+    </table>
+    <div class="muted" style="margin-top:8px">Build status: <b style="color:var(--crit)">BLOCKED</b> — Critical + High chưa đóng, chưa có waiver.</div>
+  </div>
+
+</div>
+</body>
+</html>

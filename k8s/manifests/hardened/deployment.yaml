@@ -1,0 +1,167 @@
+# ✅ HARDENED manifest — Task 2 "after". Same app image, locked-down runtime.
+# Each section fixes the correspondingly-numbered misconfig from insecure/deployment.yaml.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: shop
+  labels:
+    # enforce Pod Security Standards "restricted" at the namespace level (defence in depth)
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+---
+# FIX #6: real Secret object instead of plain env values in the manifest.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: shop-secrets
+  namespace: shop
+type: Opaque
+stringData:
+  DB_PASSWORD: "S3cr3t_Db_P@ss_2024"          # in prod: sealed-secrets / external secrets / vault
+  PAYMENT_API_KEY: "sk_live_51H8xQh2eZvKYlo3kAbCdEfGhIjKlMnOpQr"
+---
+# FIX #4: dedicated ServiceAccount, token NOT mounted (app needs no API access).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: shop-sa
+  namespace: shop
+automountServiceAccountToken: false
+---
+# FIX #5: least-privilege RBAC. App needs nothing from the API, so it gets a Role that
+# grants read on ONLY its own configmap — scoped to namespace, no cluster access.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: shop-role
+  namespace: shop
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: ["shop-config"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: shop-rolebinding
+  namespace: shop
+subjects:
+  - kind: ServiceAccount
+    name: shop-sa
+    namespace: shop
+roleRef:
+  kind: Role
+  name: shop-role
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shop
+  namespace: shop
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: shop }
+  template:
+    metadata:
+      labels: { app: shop }
+    spec:
+      serviceAccountName: shop-sa
+      automountServiceAccountToken: false
+      # FIX #1: run as non-root (www-data = uid 33) with a locked pod security context
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 33
+        runAsGroup: 33
+        fsGroup: 33
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: shop
+          image: casestudy/shop:fixed
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          # FIX #6: secret injected from the Secret object, not hardcoded
+          env:
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: shop-secrets, key: DB_PASSWORD } }
+            - name: PAYMENT_API_KEY
+              valueFrom: { secretKeyRef: { name: shop-secrets, key: PAYMENT_API_KEY } }
+          # FIX #2: no privilege, no escalation, drop ALL caps (fixed image listens on
+          # 8080 so NO capability is needed to bind — true least-privilege), read-only rootfs
+          securityContext:
+            privileged: false
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          # FIX #3: resource requests + limits (prevents noisy-neighbour / DoS)
+          resources:
+            requests: { cpu: "50m", memory: "64Mi" }
+            limits:   { cpu: "250m", memory: "128Mi" }
+          livenessProbe:
+            httpGet: { path: /health.php, port: 8080 }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          readinessProbe:
+            httpGet: { path: /health.php, port: 8080 }
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          # writable dirs needed by apache + sqlite, since rootfs is read-only
+          volumeMounts:
+            - { name: tmp,        mountPath: /tmp }
+            - { name: apache-run, mountPath: /var/run/apache2 }
+            - { name: apache-lock,mountPath: /var/lock/apache2 }
+            - { name: apache-log, mountPath: /var/log/apache2 }
+      volumes:
+        - { name: tmp,         emptyDir: {} }
+        - { name: apache-run,  emptyDir: {} }
+        - { name: apache-lock, emptyDir: {} }
+        - { name: apache-log,  emptyDir: {} }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: shop
+  namespace: shop
+spec:
+  type: NodePort
+  selector: { app: shop }
+  ports:
+    - port: 80
+      targetPort: 8080
+      nodePort: 30080
+---
+# FIX #7a: default-deny ALL ingress+egress in the namespace.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-all
+  namespace: shop
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+# FIX #7b: explicitly allow only what the app needs — HTTP in on :80, DNS out.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: shop-allow
+  namespace: shop
+spec:
+  podSelector:
+    matchLabels: { app: shop }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - ports:
+        - { protocol: TCP, port: 8080 }
+  egress:
+    # DNS resolution only
+    - to:
+        - namespaceSelector: {}
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }

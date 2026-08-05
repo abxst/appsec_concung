@@ -1,0 +1,32 @@
+# Bonus (Task 2): policy-as-code enforced at the admission webhook.
+# Blocks privileged containers cluster-wide BEFORE they are created — so even if a
+# bad manifest gets applied, the API server rejects it. Defence beyond scan-time.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: disallow-privileged-containers
+  annotations:
+    policies.kyverno.io/title: Disallow Privileged Containers
+    policies.kyverno.io/severity: high
+spec:
+  validationFailureAction: Enforce      # Enforce = reject; Audit = report only
+  background: true
+  rules:
+    - name: privileged-containers
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+      validate:
+        message: "Privileged containers are not allowed (set securityContext.privileged=false)."
+        pattern:
+          spec:
+            =(ephemeralContainers):
+              - =(securityContext):
+                  =(privileged): "false"
+            =(initContainers):
+              - =(securityContext):
+                  =(privileged): "false"
+            containers:
+              - =(securityContext):
+                  =(privileged): "false"

@@ -1,0 +1,7 @@
+{
+    "name": "casestudy/shop-fixed",
+    "description": "Remediated build of the case-study PHP app",
+    "require": {
+        "phpmailer/phpmailer": "^6.9"
+    }
+}

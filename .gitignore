@@ -1,0 +1,21 @@
+# kubeconfig with cluster creds — never commit
+k8s/kubeconfig/*
+!k8s/kubeconfig/.gitkeep
+
+# local scan artifacts kept as samples are committed on purpose;
+# transient junk below
+*.tmp
+*.log
+.DS_Store
+Thumbs.db
+
+# vendor / build
+app*/vendor/
+node_modules/
+
+# kept local only — not part of the submission repo
+docs/
+slides/
+
+# the original assignment PDF (keep out of submission repo if desired)
+# case-study-appsec-secops-engineer.pdf

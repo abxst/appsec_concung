@@ -1,0 +1,70 @@
+# ⚠️ INTENTIONALLY MISCONFIGURED manifest — Task 2 "before".
+# Every block below is a planted misconfiguration; see docs/PHASE-3 for risk+fix.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: shop
+---
+# MISCONFIG #4/#5: relies on the DEFAULT ServiceAccount, then grants it cluster-admin
+# (wildly over-permissioned). A pod compromise = full cluster takeover.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: shop-default-admin
+subjects:
+  - kind: ServiceAccount
+    name: default
+    namespace: shop
+roleRef:
+  kind: ClusterRole
+  name: cluster-admin
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shop
+  namespace: shop
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: shop }
+  template:
+    metadata:
+      labels: { app: shop }
+    spec:
+      # uses default SA (automountServiceAccountToken defaults true) -> token of the
+      # cluster-admin-bound SA is mounted into the pod. MISCONFIG #4.
+      containers:
+        - name: shop
+          image: casestudy/shop:vuln
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 80
+          # MISCONFIG #6: secret as plain env var, value baked into the manifest
+          env:
+            - name: DB_PASSWORD
+              value: "S3cr3t_Db_P@ss_2024"
+            - name: PAYMENT_API_KEY
+              value: "sk_live_51H8xQh2eZvKYlo3kAbCdEfGhIjKlMnOpQr"
+          # MISCONFIG #1 + #2: runs as root, privileged, extra caps, writable rootfs
+          securityContext:
+            runAsUser: 0
+            privileged: true
+            allowPrivilegeEscalation: true
+            readOnlyRootFilesystem: false
+          # MISCONFIG #3: no resources.requests/limits -> noisy-neighbour / DoS risk
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: shop
+  namespace: shop
+spec:
+  type: NodePort
+  selector: { app: shop }
+  ports:
+    - port: 80
+      targetPort: 80
+      nodePort: 30080
+# MISCONFIG #7: NO NetworkPolicy anywhere -> namespace is wide open (default allow-all).

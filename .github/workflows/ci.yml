@@ -1,0 +1,67 @@
+name: CI/CD Pipeline
+
+# Two build pipelines, one per app folder, using the reusable abxst/actions:
+#
+#   app-vuln  -> no-scan   : build + push only (deliberately vulnerable "before" artifact,
+#                            kept unscanned on purpose so it stays available for the Task 2
+#                            insecure-deploy demo)
+#   app-fixed -> with-scan : source SAST -> build -> image scan -> GATED push
+#                            (remediated build must pass HIGH/CRITICAL + SAST gate to ship)
+#
+# Contrast: the fixed build proves the gate passes; the vuln build is the reference "before".
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write        # push images to GHCR
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: PHP lint (both apps)
+        run: |
+          for d in app-vuln app-fixed; do
+            echo "== linting $d =="
+            docker run --rm -v "$PWD/$d:/a" -w /a php:8.2-cli \
+              sh -c 'find . -name "*.php" -not -path "./vendor/*" -print0 | xargs -0 -n1 php -l'
+          done
+
+  build-vuln:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build + push (no scan — intentional for the vulnerable reference image)
+        uses: abxst/actions/no-scan@v4
+        with:
+          context: ./app-vuln
+          dockerfile: ./app-vuln/Dockerfile
+          image-name: ${{ github.repository }}/app-vuln
+          registry: ghcr.io
+          registry-username: ${{ github.actor }}
+          registry-password: ${{ secrets.GITHUB_TOKEN }}
+          push: 'true'
+
+  build-fixed:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build + SAST + image scan + gated push
+        uses: abxst/actions/with-scan@v4
+        with:
+          context: ./app-fixed
+          dockerfile: ./app-fixed/Dockerfile
+          image-name: ${{ github.repository }}/app-fixed
+          registry: ghcr.io
+          registry-username: ${{ github.actor }}
+          registry-password: ${{ secrets.GITHUB_TOKEN }}
+          push: 'true'
+          sast-config: p/php

@@ -1,0 +1,39 @@
+{
+  "SchemaVersion": 2,
+  "Trivy": {
+    "Version": "0.73.0"
+  },
+  "ReportID": "019fd3e7-00ac-71e5-b1fb-d8642c1088bc",
+  "CreatedAt": "2026-08-05T21:49:19.404125485Z",
+  "ArtifactName": "/src/app-fixed",
+  "ArtifactType": "filesystem",
+  "Results": [
+    {
+      "Target": "composer.lock",
+      "Class": "lang-pkgs",
+      "Type": "composer",
+      "Packages": [
+        {
+          "ID": "phpmailer/phpmailer@v6.12.0",
+          "Name": "phpmailer/phpmailer",
+          "Identifier": {
+            "PURL": "pkg:composer/phpmailer/phpmailer@v6.12.0",
+            "UID": "9d668f616e19a5b4"
+          },
+          "Version": "v6.12.0",
+          "Licenses": [
+            "LGPL-2.1-only"
+          ],
+          "Relationship": "direct",
+          "Locations": [
+            {
+              "StartLine": 9,
+              "EndLine": 89
+            }
+          ],
+          "AnalyzedBy": "composer"
+        }
+      ]
+    }
+  ]
+}

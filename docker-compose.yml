@@ -1,0 +1,46 @@
+# Single-node Kubernetes cluster running entirely inside Docker via k3s.
+# Chosen over kind/k3d so the whole case study runs with ONLY Docker installed
+# (assignment requirement: "chạy lại chỉ với Docker").
+#
+# Usage:
+#   docker compose up -d
+#   export KUBECONFIG=$PWD/k8s/kubeconfig/kubeconfig.yaml   # (Git Bash / WSL)
+#   $env:KUBECONFIG="$PWD\k8s\kubeconfig\kubeconfig.yaml"    # (PowerShell)
+#   kubectl get nodes
+#
+# The security tools (Semgrep, Trivy, kubesec, kube-bench) are NOT long-running
+# services — they run one-shot via `docker run` inside the scripts under ci/, k8s/scan/
+# and sca/. Keeping them out of compose avoids idle containers.
+
+services:
+  k3s:
+    image: rancher/k3s:v1.32.1-k3s1
+    container_name: casestudy-k3s
+    command: server --disable=traefik --tls-san=k3s --write-kubeconfig-mode=666
+    privileged: true            # k3s needs it to manage cgroups/networking in-container
+    restart: unless-stopped
+    tmpfs:
+      - /run
+      - /var/run
+    ulimits:
+      nproc: 65535
+      nofile:
+        soft: 65535
+        hard: 65535
+    environment:
+      - K3S_TOKEN=casestudy-local-token
+      - K3S_KUBECONFIG_OUTPUT=/output/kubeconfig.yaml
+      - K3S_KUBECONFIG_MODE=666
+    volumes:
+      - k3s-server:/var/lib/rancher/k3s
+      # kubeconfig written here so host kubectl can use it (server URL rewritten to 127.0.0.1:6443)
+      - ./k8s/kubeconfig:/output
+      # local-path-provisioner data + shared image import dir
+      - k3s-images:/var/lib/rancher/k3s/agent/images
+    ports:
+      - "6443:6443"   # kube-apiserver
+      - "8081:30080"  # app NodePort -> host (avoid clashing with common 8080)
+
+volumes:
+  k3s-server:
+  k3s-images:
