@@ -2,7 +2,7 @@
     "name": "casestudy/vulnerable-shop",
     "description": "Deliberately vulnerable PHP app for AppSec/SecOps case study",
     "require": {
-        "phpmailer/phpmailer": "5.2.16"
+        "phpmailer/phpmailer": "6.5.0"
     },
     "config": {
         "policy": {
