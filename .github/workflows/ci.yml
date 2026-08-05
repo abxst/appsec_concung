@@ -65,3 +65,6 @@ jobs:
           registry-password: ${{ secrets.GITHUB_TOKEN }}
           push: 'true'
           sast-config: p/php
+          # SAST scans the whole checkout — exclude the deliberately-vulnerable app so the
+          # fixed pipeline gates only on app-fixed (otherwise app-vuln's findings fail it).
+          sast-exclude: app-vuln

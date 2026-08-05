@@ -4,7 +4,8 @@
 (after remediation)** — chạy **chỉ với Docker**.
 **Đã hoàn thành:** Task 1 + Task 2 (bắt buộc) + Task 3 + Task 4 (cả hai tự chọn).
 Toàn bộ scan là **công cụ thật** (Semgrep, Trivy, kubesec, Kyverno) — output thật trong `*/reports/`.
-**Image GHCR:** `ghcr.io/<owner>/<repo>/app-vuln` và `.../app-fixed` (điền sau khi push).
+**Repo:** https://github.com/abxst/appsec_concung ·
+**Image GHCR:** `ghcr.io/abxst/appsec_concung/app-vuln`, `ghcr.io/abxst/appsec_concung/app-fixed`.
 
 ---
 
@@ -66,11 +67,14 @@ Gate `ci/gate.py` parse SARIF → **error = block, warning = pass**.
 - **Stage nào:** SAST **sau checkout, trong build, trước push** — bản fixed chỉ push khi qua gate.
 - **Block vs warning:** exploitable → RCE/breach/auth-bypass = block (SQLi, cmd-injection, XSS, live secret); code-smell = warning (giảm alert fatigue).
 
-**Kết quả thật (before/after):**
+**Kết quả thật (artifact CI GitHub Actions — `security-reports/semgrep-report.json`, ruleset `p/php`):**
 | | app-vuln | app-fixed |
 |---|---|---|
-| Semgrep gate | **10 error → FAIL** (blocked) | **0 error → PASS** (deployable) |
-Bắt đúng SQLi, command injection, XSS, Stripe key ở bản vuln; bản fixed sạch.
+| Semgrep | **9 ERROR + 1 WARNING** (2 SQLi, 6 XSS, 1 cmd-injection) | **0** |
+| Gate | **FAIL → không ship** | **PASS → push GHCR** |
+14 file scan (cả 2 app), toàn bộ finding nằm ở `app-vuln`, `app-fixed` sạch. Bản CI (`p/php`) copy tại
+`ci/reports/ci-semgrep-report.json`. Local `run-pipeline.sh` thêm `p/security-audit`+`p/secrets` → bắt thêm
+hardcoded Stripe key = **10 error** (chính sách gate y hệt: error→block).
 
 ---
 
